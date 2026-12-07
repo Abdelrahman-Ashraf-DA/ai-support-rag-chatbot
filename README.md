@@ -89,7 +89,14 @@ Then run only the backend + frontend. The backend serves fallback chunks from `k
 n8n Cloud cannot call your `localhost` backend directly. Use one of these:
 
 1. **Cloud + local backend via tunnel**: expose `http://localhost:8000` with a tunnel (ngrok/cloudflared) and replace the RAG Search URL in `n8n/workflow.json`.
-2. **Cloud-native RAG (recommended for cloud demo)**: import `n8n/workflow-cloud-01-ingest-qdrant.json` and `n8n/workflow-cloud-02-chat-qdrant.json`, create Qdrant + OpenAI credentials in n8n Cloud, ingest `knowledge_base/acme_faq.md` (or the PDF text), then chat. This keeps the same grounding/handoff rules.
+2. **Cloud-native, OpenAI-only (recommended for the cloud demo)**: import `n8n/workflow-cloud-chat-openai.json`, attach an OpenAI credential, and activate. It retrieves the top FAQ chunks with a Code node, answers only from that context, and escalates when unsure. No Qdrant or localhost needed.
+3. **Cloud-native with Qdrant (full vector RAG)**: import `n8n/workflow-cloud-01-ingest-qdrant.json` and `n8n/workflow-cloud-02-chat-qdrant.json`, create Qdrant + OpenAI credentials in n8n Cloud, ingest `knowledge_base/acme_faq.md` (or the PDF text), then chat. This keeps the same grounding/handoff rules.
+
+### n8n Cloud quick check
+
+- Webhook URL after activation: `POST https://<your-instance>.app.n8n.cloud/webhook/chatbot`
+- Body: `{"session_id": "demo-1", "message": "What is your return policy?"}`
+- Expected shape: `{"answer": "...", "sources": [...], "handoff": false}`
 
 ## API contract
 

@@ -1,0 +1,349 @@
+{
+  "name": "DEPI Support Chat — Cloud (OpenAI + FAQ retrieval)",
+  "nodes": [
+    {
+      "id": "22222222-2222-4222-8222-222222222201",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        240
+      ],
+      "webhookId": "chatbot-rag-webhook-01",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222202",
+      "name": "Retrieve FAQ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const FAQ = [\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 0,\n    \"content\": \"# ACME Inc. — Customer Support FAQ (Demo)\\n\\nLast updated: 2026-10-27\\nCompany: ACME Inc. (fictional e-commerce store)\\n\\n## 1. Shipping\\n\\n- We ship within Egypt only.\\n- Standard shipping takes 2 to 5 business days after order confirmation.\\n- Express shipping takes 1 business day and is available in Cairo, Giza, and Alexandria only.\\n- Standard shipping fee is EGP 60. Standard shipping is free on orders of EGP 1500 or more.\\n- Express shipping fee is EGP 100 and is never free.\\n- Orders placed before 3:00 PM on a business day start processing the same day.\\n- Orders placed after 3:00 PM or on Friday/Saturday start processing the next business day.\\n- Business days are Sunday to Thursday. Public holidays may add one extra business day.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 1,\n    \"content\": \"## 2. Returns and refunds\\n\\n- Most items can be returned within 14 days of delivery.\\n- Items must be unused, in original packaging, and include the receipt.\\n- Final-sale items, personalized items, and opened hygiene products cannot be returned unless defective or incorrect.\\n- The standard return shipping fee is EGP 40, deducted from the refund.\\n- The return fee is waived when the item is defective, damaged, or incorrect.\\n- Refunds are sent to the original payment method after inspection.\\n- Refund timing is 5 to 10 business days after inspection.\\n- Cash-on-delivery refunds are issued by bank transfer after a human agent confirms the account.\\n- The support bot cannot approve refunds, issue refunds, or confirm refund status for a specific order.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 2,\n    \"content\": \"## 3. Payment methods\\n\\n- Accepted methods: Cash on delivery, Visa/Mastercard, bank transfer to the official ACME account, and Vodafone Cash to the official merchant number.\\n- ACME never asks for card PIN, password, one-time code, or full card number in chat.\\n- If a payment fails, retry once and contact support if it fails again.\\n- Payment disputes, duplicate charges, and suspicious transactions must be handled by a human support agent.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 3,\n    \"content\": \"## 4. Products (demo catalog)\\n\\n- Desk Lamp A — EGP 450. LED desk lamp, neutral white light.\\n- USB-C Hub B — EGP 690. HDMI, two USB-A ports, and card reader.\\n- Notebook Set C — EGP 120. Set of three A5 notebooks.\\n- The chatbot can quote these demo prices only for these exact products.\\n- Live stock availability is not available in this demo system.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 4,\n    \"content\": \"## 5. Contact and human support\\n\\n- Email: support@acme.example\\n- Hotline: 16000\\n- Working hours: Sunday to Thursday, 9:00 AM to 5:00 PM.\\n- Friday and Saturday are non-working days.\\n- Contact a human agent for refunds, cancellations, order changes, payment disputes, account access, complaints, or any answer the bot cannot confirm.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 5,\n    \"content\": \"## 6. Assistant limits\\n\\n- The assistant can answer only from this knowledge base.\\n- The assistant must not invent policies, prices, delivery dates, or order status.\\n- The assistant must not claim to take actions such as refunding, canceling, or changing an order.\\n- For unknown or account-specific questions, the assistant should offer human handoff.\"\n  }\n];\n\nconst q = (($('Webhook').first().json.body || {}).message || '').toString().trim();\nconst stop = new Set(['the','a','an','and','or','to','of','in','on','for','is','are','do','does','what','how','when','where','can','i','my','your','you','we','it','this','that','with','be','at','by','from','as','if','not','no','yes','please','me','our']);\nconst tokenize = (s) => s.toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').split(/\\s+/).filter(w => w && w.length > 1 && !stop.has(w));\nconst qt = [...new Set(tokenize(q))];\nconst ql = q.toLowerCase();\nconst scored = FAQ.map(c => {\n  const ct = new Set(tokenize(c.content));\n  const overlap = qt.length ? qt.filter(w => ct.has(w)).length / qt.length : 0;\n  let bonus = 0;\n  if (ql.includes('ship') && /##\\s*1\\.\\s*Shipping/i.test(c.content)) bonus += 0.35;\n  if ((ql.includes('return') || ql.includes('refund')) && /##\\s*2\\.\\s*Returns/i.test(c.content)) bonus += 0.35;\n  if (ql.includes('pay') && /##\\s*3\\.\\s*Payment/i.test(c.content)) bonus += 0.35;\n  if ((ql.includes('contact') || ql.includes('human') || ql.includes('support') || ql.includes('call')) && /##\\s*5\\.\\s*Contact/i.test(c.content)) bonus += 0.45;\n  if ((ql.includes('product') || ql.includes('price') || ql.includes('cost') || ql.includes('lamp') || ql.includes('hub')) && /##\\s*4\\.\\s*Products/i.test(c.content)) bonus += 0.35;\n  if ((ql.includes('limit') || ql.includes('invent') || ql.includes('unknown') || ql.includes('cannot')) && /##\\s*6\\.\\s*Assistant/i.test(c.content)) bonus += 0.25;\n  return { ...c, score: Math.min(0.99, Math.round((overlap * 0.6 + bonus) * 100) / 100) };\n});\nscored.sort((a, b) => b.score - a.score);\nconst chunks = scored.slice(0, 4);\nreturn [{ json: { query: q, chunks, top_score: chunks.length ? chunks[0].score : 0 } }];\n"
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222203",
+      "name": "Needs handoff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-empty-chunks",
+              "leftValue": "={{ $json.chunks ? $json.chunks.length : 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-low-score",
+              "leftValue": "={{ ($json.chunks && $json.chunks[0]) ? $json.chunks[0].score : 0 }}",
+              "rightValue": 0.25,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            },
+            {
+              "id": "cond-human",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "human",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-agent",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "agent",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-person",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "person",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-representative",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "representative",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-refund-now",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "refund now",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-cancel",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "cancel",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-order",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "order #",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-complaint",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "complaint",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222204",
+      "name": "Answer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        740,
+        360
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are SupportBot for ACME Inc. Answer the customer's question ONLY using the CONTEXT below. Be concise (under 120 words), friendly and factual. If the CONTEXT does not contain the answer, reply with exactly: ESCALATE. Never invent policies, prices, dates, or order status.\n\nCONTEXT:\n{{ $('Retrieve FAQ').item.json.chunks.map(c => '[' + c.document + '] ' + c.content).join('\\n\\n') }}\n\nQUESTION:\n{{ $('Webhook').item.json.body.message }}"
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222205",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        740,
+        560
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222206",
+      "name": "LLM said ESCALATE?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        360
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-escalate",
+              "leftValue": "={{ ($json.text || $json.output || '').trim() }}",
+              "rightValue": "ESCALATE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222207",
+      "name": "Respond Handoff",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": \"I could not find this in our documents. I am transferring you to a human support agent. Please contact support@acme.example or call 16000 (Sun-Thu, 9:00 AM-5:00 PM).\", \"sources\": [], \"handoff\": true } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222208",
+      "name": "Respond Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": ($('Answer').item.json.text || $('Answer').item.json.output || \"\"), \"sources\": $('Retrieve FAQ').item.json.chunks.map(c => ({ document: c.document, chunk_index: c.chunk_index, score: c.score })), \"handoff\": false } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222209",
+      "name": "Cloud Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -80
+      ],
+      "parameters": {
+        "content": "## Cloud Support Chat (no Qdrant needed)\n1. Attach an **OpenAI** credential to **OpenAI Chat Model** (`gpt-4o-mini`).\n2. Toggle **Active**. Webhook: `POST /webhook/chatbot` with `{ session_id, message }`.\n3. This workflow retrieves the top FAQ chunks with a Code node (lexical scoring), then answers only from that context and escalates when unsure.\n4. The full local architecture (FastAPI + pgvector) lives in the repo; this cloud version removes the localhost/Qdrant dependency for a quick demo.",
+        "width": 560,
+        "height": 260
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Retrieve FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve FAQ": {
+      "main": [
+        [
+          {
+            "node": "Needs handoff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs handoff?": {
+      "main": [
+        [
+          {
+            "node": "Respond Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Answer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer": {
+      "main": [
+        [
+          {
+            "node": "LLM said ESCALATE?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM said ESCALATE?": {
+      "main": [
+        [
+          {
+            "node": "Respond Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
