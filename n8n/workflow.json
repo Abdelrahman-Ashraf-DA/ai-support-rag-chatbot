@@ -1,60 +1,160 @@
 {
-  "name": "ACME Support Chatbot (Webhook + RAG + OpenAI)",
+  "name": "Customer Support RAG",
   "nodes": [
     {
+      "id": "11111111-1111-4111-8111-111111111101",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        240
+      ],
+      "webhookId": "chatbot-rag-webhook-01",
       "parameters": {
         "httpMethod": "POST",
         "path": "chatbot",
         "responseMode": "responseNode",
         "options": {}
-      },
-      "id": "webhook-1",
-      "name": "Webhook",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [260, 300],
-      "webhookId": "acme-chatbot-webhook"
+      }
     },
     {
+      "id": "11111111-1111-4111-8111-111111111102",
+      "name": "RAG Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        240
+      ],
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:8000/api/rag/search",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"query\": {{ JSON.stringify($json.body.message || '') }},\n  \"top_k\": 4\n}",
+        "jsonBody": "={{ { \"query\": $('Webhook').item.json.body.message, \"top_k\": 4 } }}",
         "options": {}
-      },
-      "id": "http-rag-1",
-      "name": "RAG Search",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [520, 300]
+      }
     },
     {
+      "id": "11111111-1111-4111-8111-111111111103",
+      "name": "Needs handoff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        240
+      ],
       "parameters": {
-        "jsCode": "const body = $('Webhook').first().json.body || {};\nconst message = (body.message || '').toString();\nconst sessionId = (body.session_id || '').toString();\nconst rag = $input.first().json || {};\nconst chunks = Array.isArray(rag.chunks) ? rag.chunks : [];\nconst topScore = chunks.length ? Number(chunks[0].score || 0) : 0;\nconst minScore = 0.25;\nconst handoffKeywords = ['human','agent','person','representative','refund now','cancel my order','talk to someone','support agent','complaint'];\nconst lower = message.toLowerCase();\nconst keywordHandoff = handoffKeywords.some(k => lower.includes(k));\nconst noContext = chunks.length === 0 || topScore < minScore;\nconst handoff = keywordHandoff || noContext;\nconst sources = chunks.slice(0, 3).map(c => ({document: c.document, chunk_index: c.chunk_index, score: c.score}));\nconst context = chunks.slice(0, 4).map((c, i) => `Source ${i+1} (${c.document} #${c.chunk_index}, score=${c.score}):\\n${c.content}`).join('\\n\\n');\nreturn [{json: {session_id: sessionId, message, chunks, sources, topScore, handoff, context}}];"
-      },
-      "id": "code-prepare-1",
-      "name": "Prepare Context",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [760, 300]
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-empty-chunks",
+              "leftValue": "={{ $json.chunks ? $json.chunks.length : 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-low-score",
+              "leftValue": "={{ ($json.chunks && $json.chunks[0]) ? $json.chunks[0].score : 0 }}",
+              "rightValue": 0.3,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            },
+            {
+              "id": "cond-human-keyword",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "human",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "cond-agent-keyword",
+              "leftValue": "={{ ($('Webhook').item.json.body.message || '').toLowerCase() }}",
+              "rightValue": "agent",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
     },
     {
+      "id": "11111111-1111-4111-8111-111111111104",
+      "name": "Answer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        740,
+        360
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are SupportBot for ACME Inc. Answer the customer's question ONLY using the CONTEXT below. Be concise (under 120 words), friendly and factual. If the CONTEXT does not contain the answer, reply with exactly: ESCALATE. Never invent policies, prices or dates.\n\nCONTEXT:\n{{ $('RAG Search').item.json.chunks.map(c => '[' + c.document + '] ' + c.content).join('\\n\\n') }}\n\nQUESTION:\n{{ $('Webhook').item.json.body.message }}"
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111105",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        740,
+        560
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111106",
+      "name": "LLM said ESCALATE?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        360
+      ],
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
-              "id": "cond-handoff-1",
-              "leftValue": "={{ $json.handoff }}",
-              "rightValue": true,
+              "id": "cond-escalate",
+              "leftValue": "={{ ($json.text || $json.output || '').trim() }}",
+              "rightValue": "ESCALATE",
               "operator": {
-                "type": "boolean",
+                "type": "string",
                 "operation": "equals"
               }
             }
@@ -62,67 +162,52 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "if-handoff-1",
-      "name": "Needs Handoff?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [1000, 300]
+      }
     },
     {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ answer: \"I can help with ACME store questions from our knowledge base. For this request, I need to connect you with a human support agent. Please contact support@acme.example or call 16000 (Sun-Thu, 9:00 AM-5:00 PM).\", sources: $json.sources || [], handoff: true }) }}",
-        "options": {}
-      },
-      "id": "respond-handoff-1",
+      "id": "11111111-1111-4111-8111-111111111107",
       "name": "Respond Handoff",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1260, 180]
-    },
-    {
-      "parameters": {
-        "modelId": {
-          "__rl": true,
-          "value": "gpt-4o-mini",
-          "mode": "list",
-          "cachedResultName": "gpt-4o-mini"
-        },
-        "messages": {
-          "values": [
-            {
-              "role": "system",
-              "content": "You are ACME Inc. customer support assistant. Answer ONLY using the provided context. If the context does not contain the answer, say you don't have that information and suggest contacting human support. Do not invent policies, prices, dates, order status, or actions. Be concise and factual. Mention the source document name when useful."
-            },
-            {
-              "role": "user",
-              "content": "=Customer question:\n{{ $('Prepare Context').item.json.message }}\n\nContext:\n{{ $('Prepare Context').item.json.context }}"
-            }
-          ]
-        },
-        "options": {
-          "temperature": 0.2
-        }
-      },
-      "id": "openai-1",
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
-      "position": [1260, 420],
-      "credentials": {}
-    },
-    {
+      "position": [
+        1300,
+        120
+      ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ answer: $json.message?.content || $json.text || $json.output || 'Sorry, I could not generate an answer.', sources: $('Prepare Context').item.json.sources || [], handoff: false }) }}",
+        "responseBody": "={{ { \"answer\": \"I could not find this in our documents. I am transferring you to a human support agent.\", \"sources\": [], \"handoff\": true } }}",
         "options": {}
-      },
-      "id": "respond-answer-1",
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111108",
       "name": "Respond Answer",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1520, 420]
+      "position": [
+        1300,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": ($('Answer').item.json.text || $('Answer').item.json.output || \"\"), \"sources\": $('RAG Search').item.json.chunks.map(c => ({ document: c.document, chunk_index: c.chunk_index, score: c.score })), \"handoff\": false } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111109",
+      "name": "Workflow Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -60
+      ],
+      "parameters": {
+        "content": "## Customer Support RAG Workflow\n1. Attach your **OpenAI API** credential to **OpenAI Chat Model** (`gpt-4o-mini`).\n2. If using **n8n Cloud**, update **RAG Search** URL from `http://host.docker.internal:8000/api/rag/search` to your public tunnel/deployed FastAPI URL (`https://<your-domain>/api/rag/search`).\n3. Toggle the workflow **Active** so `/webhook/chatbot` is live.",
+        "width": 520,
+        "height": 220
+      }
     }
   ],
   "connections": {
@@ -141,25 +226,14 @@
       "main": [
         [
           {
-            "node": "Prepare Context",
+            "node": "Needs handoff?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Prepare Context": {
-      "main": [
-        [
-          {
-            "node": "Needs Handoff?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Needs Handoff?": {
+    "Needs handoff?": {
       "main": [
         [
           {
@@ -170,7 +244,7 @@
         ],
         [
           {
-            "node": "OpenAI Chat Model",
+            "node": "Answer",
             "type": "main",
             "index": 0
           }
@@ -178,7 +252,36 @@
       ]
     },
     "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Answer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer": {
       "main": [
+        [
+          {
+            "node": "LLM said ESCALATE?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM said ESCALATE?": {
+      "main": [
+        [
+          {
+            "node": "Respond Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Respond Answer",
@@ -189,14 +292,9 @@
       ]
     }
   },
+  "active": false,
   "pinData": {},
   "settings": {
     "executionOrder": "v1"
-  },
-  "staticData": null,
-  "meta": {
-    "templateCredsSetupCompleted": false
-  },
-  "active": false,
-  "versionId": "1"
+  }
 }

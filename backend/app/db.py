@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from contextlib import contextmanager
 from typing import Any
 
@@ -11,7 +12,9 @@ from .config import DATABASE_URL
 
 
 def db_available() -> bool:
-    return bool(DATABASE_URL)
+    if os.getenv("LOG_TO_DB", "true").strip().lower() == "false":
+        return False
+    return bool(DATABASE_URL) and "POSTGRES_USER:POSTGRES_PASSWORD" not in DATABASE_URL
 
 
 @contextmanager
