@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACME Support Chat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ACME Inc. • Demo</p>
+        <h1>Customer Support Chatbot</h1>
+        <p class="sub">Answers are grounded in the ACME knowledge base. If the bot is unsure, it will offer human handoff.</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn secondary" href="admin.html">Admin</a>
+        <span id="status-pill" class="pill">Ready</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="card chat-card">
+        <div class="card-header">
+          <h2>Chat</h2>
+          <button id="new-session" class="btn ghost" type="button">New session</button>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="handoff-banner" class="handoff hidden">
+          <strong>Human handoff needed.</strong>
+          <span>Contact support@acme.example or call 16000 (Sun–Thu, 9:00 AM–5:00 PM).</span>
+        </div>
+        <form id="chat-form" class="composer">
+          <input id="message-input" type="text" placeholder="Ask about shipping, returns, payments..." autocomplete="off" />
+          <button id="send-btn" class="btn primary" type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="card side-card">
+        <h2>Try these</h2>
+        <div class="suggestions">
+          <button class="suggestion" data-q="What is your return policy?">Return policy</button>
+          <button class="suggestion" data-q="How much is standard shipping and when is it free?">Shipping cost</button>
+          <button class="suggestion" data-q="Do you offer express shipping in Alexandria?">Express shipping</button>
+          <button class="suggestion" data-q="What payment methods do you accept?">Payment methods</button>
+          <button class="suggestion" data-q="I want an immediate refund for my order now.">Refund (handoff)</button>
+        </div>
+        <div class="meta">
+          <div><span class="label">Session</span> <code id="session-id"></code></div>
+          <div><span class="label">API</span> <code id="api-base"></code></div>
+        </div>
+        <p class="note">Demo data only. No real orders, payments, or customer accounts.</p>
+      </aside>
+    </main>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

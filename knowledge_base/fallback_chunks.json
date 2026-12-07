@@ -1,0 +1,38 @@
+[
+  {
+    "document": "acme_faq.pdf",
+    "chunk_index": 0,
+    "content": "# ACME Inc. — Customer Support FAQ (Demo)\n\nLast updated: 2026-10-27\nCompany: ACME Inc. (fictional e-commerce store)\n\n## 1. Shipping\n\n- We ship within Egypt only.\n- Standard shipping takes 2 to 5 business days after order confirmation.\n- Express shipping takes 1 business day and is available in Cairo, Giza, and Alexandria only.\n- Standard shipping fee is EGP 60. Standard shipping is free on orders of EGP 1500 or more.\n- Express shipping fee is EGP 100 and is never free.\n- Orders placed before 3:00 PM on a business day start processing the same day.\n- Orders placed after 3:00 PM or on Friday/Saturday start processing the next business day.\n- Business days are Sunday to Thursday. Public holidays may add one extra business day.",
+    "score": 0.9
+  },
+  {
+    "document": "acme_faq.pdf",
+    "chunk_index": 1,
+    "content": "## 2. Returns and refunds\n\n- Most items can be returned within 14 days of delivery.\n- Items must be unused, in original packaging, and include the receipt.\n- Final-sale items, personalized items, and opened hygiene products cannot be returned unless defective or incorrect.\n- The standard return shipping fee is EGP 40, deducted from the refund.\n- The return fee is waived when the item is defective, damaged, or incorrect.\n- Refunds are sent to the original payment method after inspection.\n- Refund timing is 5 to 10 business days after inspection.\n- Cash-on-delivery refunds are issued by bank transfer after a human agent confirms the account.\n- The support bot cannot approve refunds, issue refunds, or confirm refund status for a specific order.",
+    "score": 0.9
+  },
+  {
+    "document": "acme_faq.pdf",
+    "chunk_index": 2,
+    "content": "## 3. Payment methods\n\n- Accepted methods: Cash on delivery, Visa/Mastercard, bank transfer to the official ACME account, and Vodafone Cash to the official merchant number.\n- ACME never asks for card PIN, password, one-time code, or full card number in chat.\n- If a payment fails, retry once and contact support if it fails again.\n- Payment disputes, duplicate charges, and suspicious transactions must be handled by a human support agent.",
+    "score": 0.9
+  },
+  {
+    "document": "acme_faq.pdf",
+    "chunk_index": 3,
+    "content": "## 4. Products (demo catalog)\n\n- Desk Lamp A — EGP 450. LED desk lamp, neutral white light.\n- USB-C Hub B — EGP 690. HDMI, two USB-A ports, and card reader.\n- Notebook Set C — EGP 120. Set of three A5 notebooks.\n- The chatbot can quote these demo prices only for these exact products.\n- Live stock availability is not available in this demo system.",
+    "score": 0.9
+  },
+  {
+    "document": "acme_faq.pdf",
+    "chunk_index": 4,
+    "content": "## 5. Contact and human support\n\n- Email: support@acme.example\n- Hotline: 16000\n- Working hours: Sunday to Thursday, 9:00 AM to 5:00 PM.\n- Friday and Saturday are non-working days.\n- Contact a human agent for refunds, cancellations, order changes, payment disputes, account access, complaints, or any answer the bot cannot confirm.",
+    "score": 0.9
+  },
+  {
+    "document": "acme_faq.pdf",
+    "chunk_index": 5,
+    "content": "## 6. Assistant limits\n\n- The assistant can answer only from this knowledge base.\n- The assistant must not invent policies, prices, delivery dates, or order status.\n- The assistant must not claim to take actions such as refunding, canceling, or changing an order.\n- For unknown or account-specific questions, the assistant should offer human handoff.",
+    "score": 0.9
+  }
+]

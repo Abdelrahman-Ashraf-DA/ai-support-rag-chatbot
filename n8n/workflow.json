@@ -1,0 +1,202 @@
+{
+  "name": "ACME Support Chatbot (Webhook + RAG + OpenAI)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [260, 300],
+      "webhookId": "acme-chatbot-webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/rag/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": {{ JSON.stringify($json.body.message || '') }},\n  \"top_k\": 4\n}",
+        "options": {}
+      },
+      "id": "http-rag-1",
+      "name": "RAG Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $('Webhook').first().json.body || {};\nconst message = (body.message || '').toString();\nconst sessionId = (body.session_id || '').toString();\nconst rag = $input.first().json || {};\nconst chunks = Array.isArray(rag.chunks) ? rag.chunks : [];\nconst topScore = chunks.length ? Number(chunks[0].score || 0) : 0;\nconst minScore = 0.25;\nconst handoffKeywords = ['human','agent','person','representative','refund now','cancel my order','talk to someone','support agent','complaint'];\nconst lower = message.toLowerCase();\nconst keywordHandoff = handoffKeywords.some(k => lower.includes(k));\nconst noContext = chunks.length === 0 || topScore < minScore;\nconst handoff = keywordHandoff || noContext;\nconst sources = chunks.slice(0, 3).map(c => ({document: c.document, chunk_index: c.chunk_index, score: c.score}));\nconst context = chunks.slice(0, 4).map((c, i) => `Source ${i+1} (${c.document} #${c.chunk_index}, score=${c.score}):\\n${c.content}`).join('\\n\\n');\nreturn [{json: {session_id: sessionId, message, chunks, sources, topScore, handoff, context}}];"
+      },
+      "id": "code-prepare-1",
+      "name": "Prepare Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-handoff-1",
+              "leftValue": "={{ $json.handoff }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-handoff-1",
+      "name": "Needs Handoff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ answer: \"I can help with ACME store questions from our knowledge base. For this request, I need to connect you with a human support agent. Please contact support@acme.example or call 16000 (Sun-Thu, 9:00 AM-5:00 PM).\", sources: $json.sources || [], handoff: true }) }}",
+        "options": {}
+      },
+      "id": "respond-handoff-1",
+      "name": "Respond Handoff",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1260, 180]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are ACME Inc. customer support assistant. Answer ONLY using the provided context. If the context does not contain the answer, say you don't have that information and suggest contacting human support. Do not invent policies, prices, dates, order status, or actions. Be concise and factual. Mention the source document name when useful."
+            },
+            {
+              "role": "user",
+              "content": "=Customer question:\n{{ $('Prepare Context').item.json.message }}\n\nContext:\n{{ $('Prepare Context').item.json.context }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "openai-1",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [1260, 420],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ answer: $json.message?.content || $json.text || $json.output || 'Sorry, I could not generate an answer.', sources: $('Prepare Context').item.json.sources || [], handoff: false }) }}",
+        "options": {}
+      },
+      "id": "respond-answer-1",
+      "name": "Respond Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1520, 420]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "RAG Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RAG Search": {
+      "main": [
+        [
+          {
+            "node": "Prepare Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Needs Handoff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Handoff?": {
+      "main": [
+        [
+          {
+            "node": "Respond Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OpenAI Chat Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "main": [
+        [
+          {
+            "node": "Respond Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "active": false,
+  "versionId": "1"
+}

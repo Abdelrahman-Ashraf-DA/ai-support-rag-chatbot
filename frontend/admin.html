@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACME Support Admin</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ACME Inc. • Demo</p>
+        <h1>Admin Dashboard</h1>
+        <p class="sub">View documents, conversations, and handoff requests.</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn secondary" href="index.html">Back to chat</a>
+        <button id="refresh-btn" class="btn primary" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <main class="admin-grid">
+      <section class="card">
+        <div class="card-header">
+          <h2>Upload PDF</h2>
+        </div>
+        <form id="upload-form" class="upload-form">
+          <input id="pdf-file" type="file" accept="application/pdf,.pdf" />
+          <button class="btn primary" type="submit">Upload</button>
+        </form>
+        <p id="upload-status" class="note">Uploads to <code>/api/documents/upload</code>.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2>Documents</h2></div>
+        <div id="documents" class="table-wrap">Loading...</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2>Handoffs</h2></div>
+        <div id="handoffs" class="table-wrap">Loading...</div>
+      </section>
+
+      <section class="card full">
+        <div class="card-header"><h2>Recent messages</h2></div>
+        <div id="admin-messages" class="table-wrap">Loading...</div>
+      </section>
+    </main>
+  </div>
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
