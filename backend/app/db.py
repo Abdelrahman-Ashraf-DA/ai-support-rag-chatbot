@@ -5,20 +5,28 @@ import os
 from contextlib import contextmanager
 from typing import Any
 
-import psycopg
-from psycopg.rows import dict_row
-
 from .config import DATABASE_URL
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except Exception:  # psycopg not installed; DB features will be unavailable
+    psycopg = None  # type: ignore
+    dict_row = None  # type: ignore
 
 
 def db_available() -> bool:
     if os.getenv("LOG_TO_DB", "true").strip().lower() == "false":
+        return False
+    if psycopg is None:
         return False
     return bool(DATABASE_URL) and "POSTGRES_USER:POSTGRES_PASSWORD" not in DATABASE_URL
 
 
 @contextmanager
 def get_conn():
+    if psycopg is None:
+        raise RuntimeError("psycopg is not installed")
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is missing")
     conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
