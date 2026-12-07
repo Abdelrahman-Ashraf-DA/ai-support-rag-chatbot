@@ -1,0 +1,185 @@
+{
+  "name": "DEPI Support Chat — Cloud Demo (no credentials)",
+  "nodes": [
+    {
+      "id": "33333333-3333-4333-8333-333333333301",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "chatbot-demo-webhook-01",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatbot-demo",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333302",
+      "name": "Retrieve FAQ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const KB = [\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 0,\n    \"section\": \"1. Shipping\",\n    \"content\": \"- We ship within Egypt only.\\n- Standard shipping takes 2 to 5 business days after order confirmation.\\n- Express shipping takes 1 business day and is available in Cairo, Giza, and Alexandria only.\\n- Standard shipping fee is EGP 60. Standard shipping is free on orders of EGP 1500 or more.\\n- Express shipping fee is EGP 100 and is never free.\\n- Orders placed before 3:00 PM on a business day start processing the same day.\\n- Orders placed after 3:00 PM or on Friday/Saturday start processing the next business day.\\n- Business days are Sunday to Thursday. Public holidays may add one extra business day.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 1,\n    \"section\": \"2. Returns and refunds\",\n    \"content\": \"- Most items can be returned within 14 days of delivery.\\n- Items must be unused, in original packaging, and include the receipt.\\n- Final-sale items, personalized items, and opened hygiene products cannot be returned unless defective or incorrect.\\n- The standard return shipping fee is EGP 40, deducted from the refund.\\n- The return fee is waived when the item is defective, damaged, or incorrect.\\n- Refunds are sent to the original payment method after inspection.\\n- Refund timing is 5 to 10 business days after inspection.\\n- Cash-on-delivery refunds are issued by bank transfer after a human agent confirms the account.\\n- The support bot cannot approve refunds, issue refunds, or confirm refund status for a specific order.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 2,\n    \"section\": \"3. Payment methods\",\n    \"content\": \"- Accepted methods: Cash on delivery, Visa/Mastercard, bank transfer to the official ACME account, and Vodafone Cash to the official merchant number.\\n- ACME never asks for card PIN, password, one-time code, or full card number in chat.\\n- If a payment fails, retry once and contact support if it fails again.\\n- Payment disputes, duplicate charges, and suspicious transactions must be handled by a human support agent.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 3,\n    \"section\": \"4. Products (demo catalog)\",\n    \"content\": \"- Desk Lamp A - EGP 450. LED desk lamp, neutral white light.\\n- USB-C Hub B - EGP 690. HDMI, two USB-A ports, and card reader.\\n- Notebook Set C - EGP 120. Set of three A5 notebooks.\\n- The chatbot can quote these demo prices only for these exact products.\\n- Live stock availability is not available in this demo system.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 4,\n    \"section\": \"5. Contact and human support\",\n    \"content\": \"- Email: support@acme.example\\n- Hotline: 16000\\n- Working hours: Sunday to Thursday, 9:00 AM to 5:00 PM.\\n- Friday and Saturday are non-working days.\\n- Contact a human agent for refunds, cancellations, order changes, payment disputes, account access, complaints, or any answer the bot cannot confirm.\"\n  },\n  {\n    \"document\": \"acme_faq.md\",\n    \"chunk_index\": 5,\n    \"section\": \"6. Assistant limits\",\n    \"content\": \"- The assistant can answer only from this knowledge base.\\n- The assistant must not invent policies, prices, delivery dates, or order status.\\n- The assistant must not claim to take actions such as refunding, canceling, or changing an order.\\n- For unknown or account-specific questions, the assistant should offer human handoff.\"\n  }\n];\n\nconst FALLBACK = 'I could not find this in our documents. I am transferring you to a human support agent. Please contact support@acme.example or call 16000 (Sun-Thu, 9:00 AM-5:00 PM).';\n\nconst body = ($('Webhook').first().json.body || {});\nconst q = (body.message || '').toString().trim();\nconst ql = q.toLowerCase();\n\nif (!q) {\n  return [{ json: { query: '', chunks: [], top_score: 0, handoff: true, reason: 'empty message' } }];\n}\n\nconst STOP = new Set(['the','a','an','and','or','to','of','in','on','for','is','are','do','does','did','what','how','when','where','which','can','could','i','my','me','your','you','we','it','this','that','with','be','at','by','from','as','if','not','no','yes','please','our','us','there','about','much','many','any','have','has','will','would','should','tell']);\n\nconst tokenize = (s) => s.toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').split(/\\s+/).filter(w => w.length > 1 && !STOP.has(w));\nconst qt = [...new Set(tokenize(q))];\n\nconst scored = KB.map(c => {\n  const ct = new Set(tokenize(c.section + ' ' + c.content));\n  const overlap = qt.length ? qt.filter(w => ct.has(w)).length / qt.length : 0;\n  let bonus = 0;\n  if (/(ship|deliver|delivery|courier|arrive)/.test(ql) && c.chunk_index === 0) bonus += 0.4;\n  if (/(return|refund|money back|exchange)/.test(ql) && c.chunk_index === 1) bonus += 0.4;\n  if (/(pay|payment|visa|card|cash|wallet|transfer)/.test(ql) && c.chunk_index === 2) bonus += 0.4;\n  if (/(price|cost|lamp|hub|notebook|product|catalog|stock)/.test(ql) && c.chunk_index === 3) bonus += 0.4;\n  if (/(contact|human|agent|phone|call|email|hotline|support|hours|open)/.test(ql) && c.chunk_index === 4) bonus += 0.45;\n  if (/(limit|limits|can you|allowed|cannot|unknown|invent|order status)/.test(ql) && c.chunk_index === 5) bonus += 0.3;\n  const score = Math.round(Math.min(0.99, overlap * 0.6 + bonus) * 100) / 100;\n  return { document: c.document, chunk_index: c.chunk_index, section: c.section, content: c.content, score };\n});\n\nscored.sort((a, b) => b.score - a.score);\nconst chunks = scored.slice(0, 4);\nconst top = chunks[0] || { score: 0, chunk_index: -1 };\n\nconst asksHuman = /(human|agent|representative|person|real person|speak to someone)/.test(ql);\nconst accountSpecific = /(order #|order number|my order|track|cancel|complaint|complaint|refund now|already paid|charged twice|duplicate charge)/.test(ql);\nconst contactIntent = top.chunk_index === 4;\n\nlet handoff = false;\nlet reason = '';\nif (!top || top.score < 0.3) { handoff = true; reason = 'low retrieval confidence'; }\nelse if (asksHuman && !contactIntent) { handoff = true; reason = 'customer asked for a human'; }\nelse if (accountSpecific && !contactIntent) { handoff = true; reason = 'account-specific request'; }\n\nreturn [{ json: { query: q, chunks, top_score: top.score || 0, handoff, reason, fallback: FALLBACK } }];\n"
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333303",
+      "name": "Needs handoff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-handoff",
+              "leftValue": "={{ $json.handoff }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333304",
+      "name": "Compose Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        420
+      ],
+      "parameters": {
+        "jsCode": "const data = $('Retrieve FAQ').first().json;\nconst top = data.chunks[0];\n\nif (!top) {\n  return [{ json: { answer: data.fallback, sources: [], handoff: true } }];\n}\n\nconst q = (($('Webhook').first().json.body || {}).message || '').toLowerCase();\nconst STOP = new Set(['the','a','an','and','or','to','of','in','on','for','is','are','do','does','did','what','how','when','where','which','can','could','i','my','me','your','you','we','it','this','that','with','be','at','by','from','as','if','not','no','yes','please','our','us','there','about','much','many','any','have','has','will','would','should','tell']);\nconst tokens = (s) => s.toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').split(/\\s+/).filter(w => w.length > 1 && !STOP.has(w));\nconst qt = [...new Set(tokens(q))];\nconst related = (a, b) => a === b || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));\n\nconst bullets = top.content.split('\\n').map(l => l.trim()).filter(Boolean).map(l => l.replace(/^[-*]\\s*/, ''));\n\nlet chosen;\nif (bullets.length <= 5) {\n  chosen = bullets;\n} else {\n  const scored = bullets.map((text, i) => {\n    const words = tokens(text);\n    const hits = qt.filter(t => words.some(w => related(t, w))).length;\n    return { text, i, hits };\n  });\n  const best = scored.slice(1).filter(b => b.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, 3);\n  chosen = [scored[0], ...best].filter(Boolean).sort((a, b) => a.i - b.i).map(b => b.text);\n}\n\nlet answer = chosen.map(t => '- ' + t).join('\\n');\nif (answer.length > 700) {\n  answer = answer.slice(0, 700).replace(/\\s+\\S*$/, '') + '...';\n}\n\nreturn [{\n  json: {\n    answer: answer + '\\n\\nSource: ' + top.document + ' - ' + top.section,\n    sources: data.chunks.filter(c => c.score > 0).map(c => ({ document: c.document, chunk_index: c.chunk_index, section: c.section, score: c.score })),\n    handoff: false\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333305",
+      "name": "Respond Handoff",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1020,
+        160
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": $('Retrieve FAQ').first().json.fallback, \"sources\": [], \"handoff\": true } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333306",
+      "name": "Respond Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1020,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": $json.answer, \"sources\": $json.sources, \"handoff\": false } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333307",
+      "name": "Demo Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -40
+      ],
+      "parameters": {
+        "content": "## Cloud demo - no credentials needed\n1. No OpenAI/Qdrant key required: the Code node retrieves the best ACME FAQ section and answers extractively.\n2. Publish (toggle Active), then `POST /webhook/chatbot-demo` with `{ \"session_id\": \"demo-1\", \"message\": \"What is your return policy?\" }`.\n3. Same contract as the FastAPI backend: `{ answer, sources, handoff }`.\n4. For real LLM answers use `workflow-cloud-chat-openai.json` (needs an OpenAI credential).",
+        "width": 560,
+        "height": 240
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Retrieve FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve FAQ": {
+      "main": [
+        [
+          {
+            "node": "Needs handoff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs handoff?": {
+      "main": [
+        [
+          {
+            "node": "Respond Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compose Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Answer": {
+      "main": [
+        [
+          {
+            "node": "Respond Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
