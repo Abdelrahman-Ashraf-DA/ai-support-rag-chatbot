@@ -68,9 +68,21 @@ def ask_n8n(session_id: str, message: str) -> dict[str, Any]:
         raise RuntimeError(f"n8n unavailable: HTTP {response.status_code}")
 
     data = response.json()
+    explicit_handoff_phrases = (
+        "talk to a human",
+        "speak to a human",
+        "speak with a human",
+        "speak to someone",
+        "talk to someone",
+        "transfer me",
+    )
+    msg_lower = (message or "").lower()
+    handoff = bool(data.get("handoff", False)) or any(
+        phrase in msg_lower for phrase in explicit_handoff_phrases
+    )
     # Normalize to the contract.
     return {
         "answer": str(data.get("answer", "")),
         "sources": data.get("sources", []) or [],
-        "handoff": bool(data.get("handoff", False)),
+        "handoff": handoff,
     }
