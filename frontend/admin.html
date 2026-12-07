@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ACME Admin Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { display: block; padding: 20px; max-width: 1000px; margin: 0 auto; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 24px; background: #fff; }
+    th, td { border: 1px solid #ccc; padding: 8px 10px; font-size: 14px; text-align: left; }
+    th { background: #3b3f9c; color: #fff; }
+    h2 { margin-top: 24px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <h1>Admin Dashboard</h1>
+    <a href="index.html">Back to Chat</a>
+  </div>
+
+  <h2>Documents</h2>
+  <input type="file" id="file" accept="application/pdf">
+  <button id="upload">Upload PDF</button>
+  <span id="upload-status"></span>
+  <table id="docs"><thead><tr><th>ID</th><th>Filename</th><th>Status</th><th>Uploaded</th></tr></thead><tbody></tbody></table>
+
+  <h2>Human Handoffs</h2>
+  <table id="handoffs"><thead><tr><th>ID</th><th>Session</th><th>Question</th><th>Status</th><th>Created</th></tr></thead><tbody></tbody></table>
+
+  <h2>Recent Messages</h2>
+  <table id="messages"><thead><tr><th>ID</th><th>Session</th><th>Role</th><th>Content</th><th>Created</th></tr></thead><tbody></tbody></table>
+
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
